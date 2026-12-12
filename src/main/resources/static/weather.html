@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Weather Monitor</title>
+    <style>
+        body { font-family: sans-serif; max-width: 700px; margin: 40px auto; }
+        .card { border: 1px solid #ccc; border-radius: 8px; padding: 20px; }
+        input, button { font-size: 1rem; padding: 8px; }
+    </style>
+</head>
+<body>
+    <h1>Live Weather Monitor</h1>
+    <input id="city" value="Seattle">
+    <button id="start">Start polling</button>
+    <button id="stop">Stop polling</button>
+
+    <div class="card">
+        <h2 id="cityName">Waiting for a weather update...</h2>
+        <p>Temperature: <strong id="temperature">-</strong> °C</p>
+        <p>Humidity: <strong id="humidity">-</strong>%</p>
+        <p>Captured: <span id="captured">-</span></p>
+        <p id="status">Connecting to live weather stream...</p>
+    </div>
+
+    <script>
+        let stream;
+
+        function updateWeather(reading) {
+            document.getElementById('cityName').textContent = reading.city;
+            document.getElementById('temperature').textContent = reading.temperatureC;
+            document.getElementById('humidity').textContent = reading.humidity;
+            document.getElementById('captured').textContent = new Date(reading.capturedAt).toLocaleString();
+            document.getElementById('status').textContent = 'Connected';
+        }
+
+        function connect() {
+            if (stream) {
+                stream.close();
+            }
+
+            stream = new EventSource('/api/weather/stream');
+            stream.addEventListener('weather', event => {
+                updateWeather(JSON.parse(event.data));
+            });
+            stream.onerror = () => {
+                document.getElementById('status').textContent = 'Reconnecting...';
+            };
+        }
+
+        connect();
+
+        document.getElementById('start').onclick = async () => {
+            const city = encodeURIComponent(document.getElementById('city').value);
+            const response = await fetch(`/api/weather/fetch?city=${city}&tenantId=web`, { method: 'POST' });
+            document.getElementById('status').textContent = response.ok
+                ? 'Polling started'
+                : 'Failed to start polling';
+        };
+
+        document.getElementById('stop').onclick = async () => {
+            await fetch('/api/weather/poll', { method: 'DELETE' });
+            document.getElementById('status').textContent = 'Polling stopped';
+        };
+    </script>
+</body>
+</html>

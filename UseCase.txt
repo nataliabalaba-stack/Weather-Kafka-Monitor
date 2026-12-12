@@ -1,0 +1,23 @@
+title Kafka based weather polling
+
+
+    
+       User->>UI: Select city
+    UI->>Controller: GET weather data for city
+    Controller->>Producer: startPolling(city, tenantId)
+    Producer->>Producer: Store city and tenantId
+    Producer->>Producer: Enable polling
+    Producer->>OpenMeteoWeatherClient: startPolling(city, tenantId)
+
+
+    loop Every 15 seconds
+        Producer->>OpenMeteoWeatherClient: fetchByCity(city, tenantId)
+        OpenMeteoWeatherClient-->>Producer: WeatherReading
+        Producer->>Kafka: publish(WeatherReading)
+    end
+
+    Kafka-->>Consumer: WeatherReading
+    Consumer->>Stream: Receive weather update
+    Stream->>Broadcaster: Broadcast update
+    Broadcaster-->>UI: Send weather update
+    UI-->>User: Display weather for selected city
