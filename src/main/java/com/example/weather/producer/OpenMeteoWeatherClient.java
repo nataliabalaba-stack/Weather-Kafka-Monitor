@@ -8,15 +8,33 @@ import org.springframework.web.client.RestClient;
 import java.time.Instant;
 import java.util.List;
 
+/**
+ * Retrieves geocoded locations and current weather from the Open-Meteo public APIs.
+ */
 @Component
 public class OpenMeteoWeatherClient {
     private final RestClient restClient;
 
+    /**
+     * Builds the HTTP client used for all Open-Meteo requests.
+     *
+     * @param restClientBuilder Spring REST client builder
+     */
     public OpenMeteoWeatherClient(RestClient.Builder restClientBuilder) {
         this.restClient = restClientBuilder.build();
     }
 
+    /**
+     * Finds a city and fetches its current temperature and humidity.
+     *
+     * @param city city name to resolve
+     * @param tenantId tenant requesting the weather data
+     * @return a weather reading stamped with the local capture time
+     * @throws IllegalArgumentException if the city cannot be geocoded
+     * @throws IllegalStateException if Open-Meteo returns no current weather
+     */
     public WeatherReading fetchByCity(String city, String tenantId) {
+        // Resolve the user-provided city name to geographic coordinates.
         GeocodingResponse geocoding = restClient.get()
                 .uri(uriBuilder -> uriBuilder
                         .scheme("https")
@@ -35,6 +53,7 @@ public class OpenMeteoWeatherClient {
         }
 
         Location location = geocoding.results().get(0);
+        // Use the resolved coordinates to request the current forecast fields.
         ForecastResponse forecast = restClient.get()
                 .uri(uriBuilder -> uriBuilder
                         .scheme("https")
@@ -60,16 +79,20 @@ public class OpenMeteoWeatherClient {
         );
     }
 
+    /** Response containing geocoding matches. */
     private record GeocodingResponse(List<Location> results) {}
 
+    /** Geographic location returned by the geocoding API. */
     private record Location(
             String name,
             double latitude,
             double longitude
     ) {}
 
+    /** Forecast API envelope containing the current weather section. */
     private record ForecastResponse(CurrentWeather current) {}
 
+    /** Current weather fields mapped from Open-Meteo JSON names. */
     private record CurrentWeather(
             @JsonProperty("temperature_2m") double temperature2m,
             @JsonProperty("relative_humidity_2m") double relativeHumidity2m
